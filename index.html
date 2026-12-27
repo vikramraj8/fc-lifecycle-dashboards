@@ -138,8 +138,8 @@ const STAGES=["Agreement Signed (SBNO)","Site Approval (SAP)","Design Approval (
 const PIPE=STAGES.slice(0,5);
 const GROUP=s=>PIPE.includes(s)?"pipe":(s==="Remodeling"||s==="Transfer")?"change":(s==="Temporary Closure"||s==="Terminated")?"closed":"active";
 const DIVS=["United States","International"];
-const SITE='';let onSite=false;try{onSite=/franconnectdemo\.net$/.test(location.hostname)}catch(e){}
-const uLink=u=>u&&u.sno?`<a href="${onSite?'':SITE}/fc/control/SMStoreInfo?sno=${u.sno}&menuName=fim&subMenuName=sm" target="${onSite?'_top':'_blank'}" rel="noopener">${u.id}</a>`:(u?u.id:'');
+let SITE='',onSite=false;try{const a=(location.ancestorOrigins&&location.ancestorOrigins.length)?location.ancestorOrigins[location.ancestorOrigins.length-1]:(document.referrer?new URL(document.referrer).origin:'');if(/franconnect(demo)?\.(net|com)$/.test(new URL(a).hostname)){SITE=a;onSite=true}}catch(e){}
+const uLink=u=>u&&u.sno&&SITE?`<a href="${SITE}/fc/control/SMStoreInfo?sno=${u.sno}&menuName=fim&subMenuName=sm" target="${onSite?'_top':'_blank'}" rel="noopener">${u.id}</a>`:(u?u.id:'');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const days=ds=>Math.round((new Date(ds)-TODAY)/864e5);
