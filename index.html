@@ -53,6 +53,7 @@ td{padding:6px 10px;border-bottom:1px solid var(--rule);border-right:1px solid v
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 tr:nth-child(even) td{background:#fafafa}tr.tot td{font-weight:700;background:#f0f4f8!important}
 .hint{padding:12px;color:var(--sub);font-size:13px}
+.rec{padding:8px 12px;border-top:1px solid var(--rule);font-size:13px}.rec b{font-size:14px}.rec .why{color:var(--sub);margin-top:3px}.rec a{font-size:13px}
 .flag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;border-radius:2px;color:#fff;background:var(--crit);white-space:nowrap}
 .flag.ok{background:#16a39a}.flag.mid{background:#e8a33d}.flag.mute{background:#9aa3ab}
 .subtabs{display:flex;flex-wrap:wrap;background:var(--head)}.subtabs button{font:700 13px "Open Sans",Arial,sans-serif;color:#dbe7f3;background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;cursor:pointer;min-height:38px}.subtabs button[aria-selected=true]{color:#fff;border-bottom-color:#fff}.subtabs button:focus-visible{outline-color:#fff}
@@ -79,6 +80,7 @@ tr:nth-child(even) td{background:#fafafa}tr.tot td{font-weight:700;background:#f
 <div class="fline">
  <label>Division <select id="fDiv" aria-label="Division"><option>(All)</option><option>United States</option><option>International</option></select></label>
  <label>Entity <select id="fEnt" aria-label="Entity"></select></label>
+ <label id="lPer" hidden>Fiscal period <select id="fPer" aria-label="Fiscal period"></select></label>
  <label>Format <select id="fFmt" aria-label="Restaurant format"><option>(All)</option><option>Traditional</option><option>Non-traditional</option></select></label>
  <span id="chips"></span>
 </div>
@@ -121,9 +123,24 @@ tr:nth-child(even) td{background:#fafafa}tr.tot td{font-weight:700;background:#f
  <div class="row"><div class="panel"><div class="subtabs" role="tablist" id="subtabs"></div><div class="scroll" id="dChg"></div></div></div>
 </section>
 
+<!-- OPERATORS -->
+<section id="pg-operators" hidden>
+ <div class="row k5" id="kOp"></div>
+ <div class="row c2">
+  <div class="panel"><div class="ctitle">Sales Index by Operator</div><div class="lg"><span><i style="background:var(--us)"></i>Above market</span><span><i style="background:var(--intl)"></i>Below market</span><span><i class="dash"></i>Market average = 100</span></div><div class="chart" id="cOpIdx"></div></div>
+  <div class="panel"><div class="ctitle">Average Weekly Sales by Fiscal Period, FY2026</div><div class="lg" id="lgPer"></div><div class="chart" id="cOpPer"></div></div>
+ </div>
+ <div class="row c2">
+  <div class="panel"><div class="ctitle">Restaurants: Sales Index and Food Safety Score</div><div class="lg"><span><i style="background:var(--us)"></i>United States</span><span><i style="background:var(--intl)"></i>International</span></div><div class="chart" id="cOpSc"></div></div>
+  <div class="panel"><div class="ph">Recommendations</div><div class="note">Each recommendation lists the restaurants and figures it is based on, so the numbers can be checked before anyone acts.</div><div id="dRec"></div></div>
+ </div>
+ <div class="row"><div class="panel"><div class="ph">Operator Scorecard</div><div class="scroll" id="dOp"></div></div></div>
+ <div class="row"><div class="panel"><div class="ph">Restaurant Detail</div><div class="scroll" id="dOpU"></div></div></div>
+</section>
+
 <!-- FOOTPRINT -->
 <section id="pg-footprint" hidden>
- <div class="row"><div class="panel"><div class="mctl">Area <select id="fView" aria-label="Map area"></select></div>
+ <div class="row"><div class="panel"><div class="mctl">Area <select id="fView" aria-label="Map area"></select> Color by <select id="fCol" aria-label="Color restaurants by"><option>Lifecycle status</option><option>Sales vs market</option></select></div>
   <svg id="map" viewBox="0 0 1400 600" role="img" aria-label="Map of restaurants by lifecycle status"></svg><div class="mlg" id="mlg"></div><div class="note">Trade areas are drawn from the GIS files stored on each site record; the GIS tool stays the source of truth. Choose North Dallas to see them.</div></div></div>
  <div class="row"><div class="panel"><div class="ph">Restaurants by Region</div><div class="scroll"><table id="tMkt"></table></div></div></div>
 </section>
@@ -160,7 +177,7 @@ function bindTip(el,h){el.addEventListener('mousemove',e=>showTip(e.clientX,e.cl
 const names=l=>l.slice(0,8).map(d=>esc(d.name)).join('<br>')+(l.length>8?`<br>and ${l.length-8} more`:'');
 
 /* pages and filters */
-const PAGES=[["portfolio","Portfolio"],["development","Development"],["changes","Remodels, Transfers and Closures"],["footprint","Location Footprint"]];
+const PAGES=[["portfolio","Portfolio"],["development","Development"],["changes","Remodels, Transfers and Closures"],["operators","Operator Performance"],["footprint","Location Footprint"]];
 let page='portfolio';try{const h=(location.hash||'').slice(1);if(PAGES.some(p=>p[0]===h))page=h}catch(e){}
 let drill=null;// {label, test}
 let sub='rem';
@@ -315,8 +332,10 @@ function changes(R){
 const VIEWS={"Texas":[[-106.7,25.8],[-93.5,36.6]],"North Dallas":[[-97.25,32.68],[-96.55,33.42]],"Houston":[[-96.1,29.45],[-95.0,30.3]],"France and United Kingdom":[[-6,42.5],[9,55.5]],"Singapore":[[103.6,1.2],[104.1,1.48]]};
 const fView=document.getElementById('fView');fView.innerHTML=Object.keys(VIEWS).map(v=>`<option>${v}</option>`).join('');fView.onchange=()=>drawMap(rows());
 const SHAPE={active:d3.symbolCircle,pipe:d3.symbolCircle,change:d3.symbolDiamond,closed:d3.symbolTriangle};
-document.getElementById('mlg').innerHTML=GKEYS.map(g=>`<span><i class="${g==='change'?'dia':g==='closed'?'tri':''}" style="background:${GCOL[g]}"></i>${GLAB[g]}</span>`).join('')+'<span><i class="ntk"></i>Non-traditional</span><span><i class="ta"></i>Allen trade area</span><span><i class="ta2"></i>Frisco site trade area</span>';
+const MLG0=GKEYS.map(g=>`<span><i class="${g==='change'?'dia':g==='closed'?'tri':''}" style="background:${GCOL[g]}"></i>${GLAB[g]}</span>`).join('')+'<span><i class="ntk"></i>Non-traditional</span><span><i class="ta"></i>Allen trade area</span><span><i class="ta2"></i>Frisco site trade area</span>';const MLG1='<span><i style="background:var(--us)"></i>Sales index 100 or more</span><span><i style="background:var(--light)"></i>90 to 99</span><span><i style="background:var(--intl)"></i>Under 90</span><span><i style="background:#cfd3d7"></i>Not yet reporting sales</span>';
 function drawMap(R){
+ document.getElementById('mlg').innerHTML=document.getElementById('fCol').value==='Sales vs market'?MLG1:MLG0;
+ {const A=DATA.filter(d=>d.rep);const M=mktAvg(A);A.forEach(d=>d.ix=perVal(d)/(M[d.market]*(d.fmt==='Non-traditional'?.55:1))*100)}
  const svg=d3.select('#map');svg.selectAll('*').remove();const W=1400,H=600,v=fView.value;
  const proj=d3.geoMercator().fitExtent([[24,24],[W-24,H-24]],{type:"MultiPoint",coordinates:VIEWS[v]});const path=d3.geoPath(proj);
  svg.append('g').selectAll('path').data(GEO.world.features).join('path').attr('class','land').attr('d',path);
@@ -327,8 +346,8 @@ function drawMap(R){
  R.filter(d=>{const [x,y]=proj([d.lng,d.lat]);return x>=0&&x<=W&&y>=0&&y<=H}).sort((a,b)=>order.indexOf(GROUP(a.stage))-order.indexOf(GROUP(b.stage))).forEach(d=>{
   const [x,y]=proj([d.lng,d.lat]);const gr=GROUP(d.stage);const h=recUrl(d);
   const host=h?g.append('a').attr('href',h).attr('target',TOP):g;
-  const p=host.append('path').attr('class','pt'+(d.fmt==='Non-traditional'?' nt':'')).attr('d',d3.symbol(SHAPE[gr],v==="Texas"?(gr==="active"?110:200):280)()).attr('transform',`translate(${x},${y})`).attr('fill',GCOL[gr]).attr('aria-label',d.name+', '+d.stage);
-  bindTip(p.node(),`<b>${esc(d.name)}</b><br>${d.id} · ${esc(d.stage)}<br>${esc(d.entity)}<br>${d.fmt==='Non-traditional'?'Non-traditional, '+esc(d.venue):'Traditional'}`);
+  const p=host.append('path').attr('class','pt'+(d.fmt==='Non-traditional'?' nt':'')).attr('d',d3.symbol(SHAPE[gr],v==="Texas"?(gr==="active"?110:200):280)()).attr('transform',`translate(${x},${y})`).attr('fill',(document.getElementById('fCol')||{}).value==='Sales vs market'?(d.rep?(d.ix>=100?'var(--us)':d.ix>=90?'var(--light)':'var(--intl)'):'#cfd3d7'):GCOL[gr]).attr('aria-label',d.name+', '+d.stage);
+  bindTip(p.node(),`<b>${esc(d.name)}</b><br>${d.id} · ${esc(d.stage)}<br>${esc(d.entity)}${d.rep&&d.ix?'<br>Sales index '+d.ix.toFixed(0):''}<br>${d.fmt==='Non-traditional'?'Non-traditional, '+esc(d.venue):'Traditional'}`);
   const nm=d.city==='Singapore'?d.name.split(' - ')[1]:d.name.split(' - ')[0];
   if(v!=="Texas")g.append('text').attr('class','lbl').attr('x',x+11).attr('y',y+4).text(nm);
   else if(d.id==='PH-DFW-107')g.append('text').attr('class','lbl').attr('x',x+12).attr('y',y-10).text('North Dallas pipeline')});
@@ -339,10 +358,85 @@ function footprint(R){
  document.getElementById('tMkt').innerHTML=`<tr><th>Region</th><th>Country</th>${hdr.map(h=>`<th class="n">${h}</th>`).join('')}<th class="n">Total</th></tr>`+ks.map(k=>{const l=R.filter(d=>d.market===k);return `<tr><td>${esc(k)}</td><td>${esc(l[0].country)}</td>${GKEYS.map(g=>`<td class="n">${l.filter(d=>GROUP(d.stage)===g).length}</td>`).join('')}<td class="n"><b>${l.length}</b></td></tr>`}).join('')+`<tr class="tot"><td>Total</td><td></td>${GKEYS.map(g=>`<td class="n">${R.filter(d=>GROUP(d.stage)===g).length}</td>`).join('')}<td class="n">${R.length}</td></tr>`;
 }
 
+
+/* OPERATOR PERFORMANCE (fictional sales, Pizza Hut 13-period calendar) */
+const FY0=new Date('2025-12-30');const PER=d3.range(13).map(i=>{const a=new Date(+FY0+i*28*864e5),b=new Date(+a+27*864e5);const f=x=>x.toLocaleDateString('en-US',{month:'short',day:'numeric'});return {k:'P'+(i+1),lab:`P${i+1} (${f(a)} to ${f(b)}${i==12?', 2026':''})`}});
+const fPer=document.getElementById('fPer');fPer.innerHTML='<option value="all">Full year FY2026</option>'+PER.map((p,i)=>`<option value="${i}">${p.lab}</option>`).join('');fPer.onchange=()=>{drill=null;render()};
+const hsh=t=>{let h=2166136261;for(const c of t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
+const rnd=seed=>()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const MKT={"Dallas-Fort Worth":22600,"Houston":21400,"Central and West Texas":18800,"France":19600,"United Kingdom":20500,"Singapore":17400};
+const OPF0={"Lone Star Hut Group LLC":1.09,"Bayou Slice Holdings LLC":.9,"Gulf Coast Pies LLC":1.03,"Trinity Pie Partners LLC":.96,"Bluebonnet Pizza Partners LLC":1.06,"Panhandle Pies Inc":.87,"Hill Country Hut LLC":1.01,"Harbor Peak France SAS":1.02,"Harbor Peak UK Ltd":.95,"Harbor Peak Asia Pte Ltd":1.07};
+const OPG0={"Lone Star Hut Group LLC":.051,"Bayou Slice Holdings LLC":-.032,"Gulf Coast Pies LLC":.024,"Trinity Pie Partners LLC":-.008,"Bluebonnet Pizza Partners LLC":.038,"Panhandle Pies Inc":-.047,"Hill Country Hut LLC":.012,"Harbor Peak France SAS":.031,"Harbor Peak UK Ltd":.006,"Harbor Peak Asia Pte Ltd":.064};
+const OPF=OPF0,OPG=OPG0;const SEAS=[.97,.95,1.02,1.01,.99,1,.98,.97,.99,1.01,1.03,1.04,1.06];
+DATA.forEach(d=>{const r=rnd(hsh(d.id));const reports=GROUP(d.stage)!=='pipe'&&!['Temporary Closure','Terminated'].includes(d.stage)&&+d.date.slice(-4)<=2025;d.rep=reports;if(!reports)return;
+ const base=(MKT[d.market]||20000)*(OPF[d.entity]||1)*(.9+r()*.2)*(d.fmt==='Non-traditional'?.55:1);
+ d.wk=SEAS.map((f,i)=>{let v=base*f*(.96+r()*.08);if(d.stage==='Temporary Closure'&&i>=12)v*=.25;if(d.stage==='Remodeling'&&i>=11)v*=.6;return Math.round(v)});
+ d.gr=(OPG[d.entity]||0)+(r()-.5)*.05;d.fsqa=Math.round(Math.min(99,Math.max(68,(OPF[d.entity]||1)*84+(r()-.5)*14)))});
+const perVal=d=>fPer.value==='all'?d3.mean(d.wk):d.wk[+fPer.value];
+const money=v=>'$'+(v>=1e6?(v/1e6).toFixed(2)+'M':Math.round(v/1e3)+'K');
+const wkFmt=v=>'$'+d3.format(',')(Math.round(v));
+function mktAvg(all){const m={};const f=fPer.value==='all'?d3.mean(SEAS):SEAS[+fPer.value];Object.keys(MKT).forEach(k=>m[k]=MKT[k]*f);return m}
+function operators(R){
+ const ALL=DATA.filter(d=>d.rep);const MA=mktAvg(ALL);const idx=d=>perVal(d)/(MA[d.market]*(d.fmt==='Non-traditional'?.55:1))*100;
+ const U=R.filter(d=>d.rep);U.forEach(d=>{d.ix=idx(d)});
+ const ops=[...d3.group(U,d=>d.entity)].map(([e,l])=>({e,l,n:l.length,wk:d3.mean(l,perVal),ix:d3.mean(l,d=>d.ix),gr:d3.mean(l,d=>d.gr),fs:d3.mean(l,d=>d.fsqa),below:l.filter(d=>d.ix<90)})).sort((a,b)=>b.ix-a.ix);
+ const pl2=fPer.value==='all'?'Full year FY2026':PER[+fPer.value].lab;
+ document.getElementById('kOp').innerHTML=kpi('Operators',ops.length,`${U.length} restaurants reporting sales`)+kpi('Average Weekly Sales',U.length?wkFmt(d3.mean(U,perVal)):'$0',pl2)+kpi('Average Unit Volume',U.length?money(d3.mean(U,d=>d3.mean(d.wk)*52)):'$0','FY2026, 13 four-week periods')+kpi('Operators Above Market',ops.filter(o=>o.ix>=100).length,`of ${ops.length}, sales index 100 or more`)+kpi('Restaurants Below 90% of Market',U.filter(d=>d.ix<90).length,'Sales index under 90',U.filter(d=>d.ix<90).length?'warn':'');
+ // index bars
+ {const W=620,lw=190,rowH=30,m={t:6,r:46,b:22,l:lw},H=m.t+m.b+Math.max(1,ops.length)*rowH;const svg=svgIn('cOpIdx',W,H);
+  const lo=Math.min(80,d3.min(ops,o=>o.ix)||80),hi=Math.max(115,d3.max(ops,o=>o.ix)||115);const x=d3.scaleLinear().domain([Math.floor(lo/5)*5,Math.ceil(hi/5)*5]).range([m.l,W-m.r]);const y=d3.scaleBand().domain(ops.map(o=>o.e)).range([m.t,H-m.b]).padding(.28);
+  svg.append('g').attr('class','grid').selectAll('line').data(x.ticks(6)).join('line').attr('y1',m.t).attr('y2',H-m.b).attr('x1',x).attr('x2',x);
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).ticks(6).tickSize(0)).call(g=>g.select('.domain').remove()).call(g=>g.selectAll('text').attr('dy','1em'));
+  ops.forEach(o=>{const a=x(100),b=x(o.ix);svg.append('text').attr('x',m.l-8).attr('y',y(o.e)+y.bandwidth()/2).attr('dy','.35em').attr('text-anchor','end').text(o.e.length>26?o.e.slice(0,24)+'…':o.e);
+   const r=svg.append('rect').attr('class','m').attr('x',Math.min(a,b)).attr('y',y(o.e)).attr('width',Math.max(2,Math.abs(b-a))).attr('height',y.bandwidth()).attr('rx',2).attr('fill',o.ix>=100?'var(--us)':'var(--intl)');
+   if(drill&&drill.label===o.e)r.classed('sel',true);
+   bindTip(r.node(),`<b>${esc(o.e)}</b><br>Sales index ${o.ix.toFixed(0)} (market = 100)<br>${o.n} restaurants, average ${wkFmt(o.wk)} a week<br>Sales vs last year ${(o.gr*100).toFixed(1)}%`);
+   r.on('click',()=>setDrill(o.e,d=>d.entity===o.e,'dOpU'));
+   svg.append('text').attr('class','val').attr('x',(o.ix>=100?b+6:b-6)).attr('text-anchor',o.ix>=100?'start':'end').attr('y',y(o.e)+y.bandwidth()/2).attr('dy','.35em').text(o.ix.toFixed(0))});
+  svg.append('line').attr('x1',x(100)).attr('x2',x(100)).attr('y1',m.t-4).attr('y2',H-m.b).attr('stroke','var(--crit)').attr('stroke-width',2).attr('stroke-dasharray','4 2')}
+ // period line: selected entity vs all
+ {const W=620,H=250,m={t:16,r:12,b:30,l:56};const svg=svgIn('cOpPer',W,H);const sel=fEnt.value!=='(All)'?fEnt.value:null;
+  const all=PER.map((p,i)=>d3.mean(U.length?U:ALL,d=>d.wk[i]));const mk=PER.map((p,i)=>d3.mean(ALL,d=>d.wk[i]));
+  const series=sel?[{n:sel,v:all,c:'var(--us)'},{n:'All Pizza Hut restaurants',v:mk,c:'var(--active)'}]:[{n:'All Pizza Hut restaurants',v:mk,c:'var(--us)'}];
+  document.getElementById('lgPer').innerHTML=series.map(s=>`<span><i style="background:${s.c}"></i>${esc(s.n)}</span>`).join('')+(fPer.value!=='all'?'<span><i class="dash"></i>Selected period</span>':'');
+  const x=d3.scalePoint().domain(PER.map(p=>p.k)).range([m.l,W-m.r]).padding(.3);const y=d3.scaleLinear().domain([d3.min(series,s=>d3.min(s.v))*.95,d3.max(series,s=>d3.max(s.v))*1.03]).nice().range([H-m.b,m.t]);
+  svg.append('g').attr('class','grid').selectAll('line').data(y.ticks(4)).join('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y).attr('y2',y);
+  svg.append('g').attr('class','axis').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(v=>'$'+d3.format(',')(v)).tickSize(0)).call(g=>g.select('.domain').remove());
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickSize(0)).call(g=>g.select('.domain').attr('stroke','#cfcfcf')).call(g=>g.selectAll('text').attr('dy','1.1em'));
+  if(fPer.value!=='all'){const px=x(PER[+fPer.value].k);svg.append('line').attr('x1',px).attr('x2',px).attr('y1',m.t).attr('y2',H-m.b).attr('stroke','var(--crit)').attr('stroke-dasharray','4 2')}
+  series.forEach(s=>{svg.append('path').attr('fill','none').attr('stroke',s.c).attr('stroke-width',2).attr('d',d3.line().x((v,i)=>x(PER[i].k)).y(v=>y(v))(s.v));
+   s.v.forEach((v,i)=>{const c=svg.append('circle').attr('class','m').attr('cx',x(PER[i].k)).attr('cy',y(v)).attr('r',4.5).attr('fill',s.c).attr('stroke','#fff').attr('stroke-width',1.5);bindTip(c.node(),`<b>${PER[i].lab}</b><br>${esc(s.n)}: ${wkFmt(v)} a week`)})})}
+ // scatter
+ {const W=620,H=260,m={t:12,r:14,b:34,l:44};const svg=svgIn('cOpSc',W,H);const x=d3.scaleLinear().domain([65,100]).range([m.l,W-m.r]);const y=d3.scaleLinear().domain([Math.min(60,d3.min(U,d=>d.ix)||60),Math.max(130,d3.max(U,d=>d.ix)||130)]).nice().range([H-m.b,m.t]);
+  svg.append('g').attr('class','grid').selectAll('line').data(y.ticks(5)).join('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y).attr('y2',y);
+  svg.append('g').attr('class','axis').attr('transform',`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(0)).call(g=>g.select('.domain').remove());
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).ticks(7).tickSize(0)).call(g=>g.select('.domain').attr('stroke','#cfcfcf')).call(g=>g.selectAll('text').attr('dy','1.1em'));
+  svg.append('text').attr('x',W-m.r).attr('y',H-4).attr('text-anchor','end').attr('font-size',11).style('fill','var(--sub)').text('Average food safety audit score');
+  svg.append('text').attr('x',m.l+4).attr('y',m.t+8).attr('font-size',11).style('fill','var(--sub)').text('Sales index (market = 100)');
+  svg.append('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',y(100)).attr('y2',y(100)).attr('stroke','var(--crit)').attr('stroke-dasharray','4 2');
+  U.forEach(d=>{const h=recUrl(d);const host=h?svg.append('a').attr('href',h).attr('target',TOP):svg;const c=host.append('circle').attr('class','m').attr('cx',x(d.fsqa)).attr('cy',y(d.ix)).attr('r',drill&&drill.test(d)?6:4.5).attr('fill',DCOL[d.division]).attr('fill-opacity',drill&&!drill.test(d)?.25:.85).attr('stroke','#fff').attr('stroke-width',1);
+   bindTip(c.node(),`<b>${esc(d.name)}</b><br>${d.id} · ${esc(d.entity)}<br>Sales index ${d.ix.toFixed(0)}, ${wkFmt(perVal(d))} a week<br>Food safety score ${d.fsqa}`)})}
+ // recommendations
+ {const rec=[];const below=U.filter(d=>d.ix<90).sort((a,b)=>a.ix-b.ix);const top=ops[0];
+  const lnk=l=>l.slice(0,6).map(d=>`${uA(d,d.id)} ${d.ix.toFixed(0)}`).join(', ')+(l.length>6?`, and ${l.length-6} more`:'');
+  const weak=ops.filter(o=>o.ix<93&&o.gr<0&&o.below.length>=3);
+  weak.forEach(o=>rec.push([`Review ${o.e}'s operating plan`,`Its ${o.n} restaurants average a sales index of ${o.ix.toFixed(0)} and sales are ${Math.abs(o.gr*100).toFixed(1)}% below last year. ${o.below.length} restaurants are under 90% of their market.`,o.below.length?lnk(o.below.sort((a,b)=>a.ix-b.ix)):'None under 90',o.e]));
+  if(top&&top.ix>=100)rec.push([`Consider ${top.e} for the next development or transfer opportunity`,`It leads every operator with a sales index of ${top.ix.toFixed(0)} across ${top.n} restaurants, sales up ${(top.gr*100).toFixed(1)}% on last year and an average food safety score of ${top.fs.toFixed(0)}.`,`${top.n} restaurants, index ${d3.min(top.l,d=>d.ix).toFixed(0)} to ${d3.max(top.l,d=>d.ix).toFixed(0)}`,top.e]);
+  const lowfs=U.filter(d=>d.fsqa<76&&d.ix<93);if(lowfs.length)rec.push([`Schedule coaching visits at ${lowfs.length} restaurants with low audit scores and weak sales`,`These restaurants score under 76 on food safety and trade below 93% of their market.`,lnk(lowfs),null]);
+  document.getElementById('dRec').innerHTML=rec.length?rec.slice(0,4).map((r,i)=>`<div class="rec"><b>${i+1}. ${esc(r[0])}</b><div>${r[1]}</div><div class="why">Based on: ${r[2]}</div>${r[3]?`<a href="#" data-e="${esc(r[3])}">Show these restaurants</a>`:''}</div>`).join(''):'<div class="hint">No recommendations for these filters.</div>';
+  document.querySelectorAll('#dRec a[data-e]').forEach(a=>a.onclick=e=>{e.preventDefault();const en=a.dataset.e;setDrill(en,d=>d.entity===en,'dOpU')})}
+ table('dOp',['Operator','#Restaurants','#Average Weekly Sales','#Sales Index','#Sales vs Last Year','#Below 90% of Market','#Food Safety Score'],ops,o=>[`<a href="#" data-e="${esc(o.e)}">${esc(o.e)}</a>`,o.n,wkFmt(o.wk),o.ix.toFixed(0),(o.gr>=0?'+':'')+(o.gr*100).toFixed(1)+'%',o.below.length,o.fs.toFixed(0)],'No operators for these filters.');
+ document.querySelectorAll('#dOp a[data-e]').forEach(a=>a.onclick=e=>{e.preventDefault();const en=a.dataset.e;setDrill(en,d=>d.entity===en,'dOpU')});
+ const L=(drill?U.filter(drill.test):U.filter(d=>d.ix<90)).sort((a,b)=>a.ix-b.ix);
+ table('dOpU',['Store ID','Restaurant','Region','Operator','#Weekly Sales','#Sales Index','#Sales vs Last Year','#Food Safety Score'],L.slice(0,30),d=>[uA(d,d.id),uA(d),esc(d.market),esc(d.entity),wkFmt(perVal(d)),d.ix.toFixed(0),(d.gr>=0?'+':'')+(d.gr*100).toFixed(1)+'%',d.fsqa],'None for these filters.');
+ if(!drill)document.getElementById('dOpU').insertAdjacentHTML('afterbegin','<div class="hint">Restaurants below 90% of their market. Select an operator to see all of its restaurants.</div>');
+}
+
+document.getElementById('fCol').onchange=()=>drawMap(rows());
 function render(){
  PAGES.forEach(([id,n])=>{document.getElementById('pg-'+id).hidden=id!==page;if(id===page)document.getElementById('pgName').textContent=n});
  tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===page));
- chips();tip.style.display='none';const R=rows();({portfolio,development,changes,footprint})[page](R);
+ chips();tip.style.display='none';const R=rows();document.getElementById('lPer').hidden=page!=='operators';({portfolio,development,changes,operators,footprint})[page](R);
 }
 try{render()}catch(e){console.error(e)}
 addEventListener('hashchange',()=>{try{const h=location.hash.slice(1);if(PAGES.some(p=>p[0]===h)){page=h;drill=null;render()}}catch(e){}});
