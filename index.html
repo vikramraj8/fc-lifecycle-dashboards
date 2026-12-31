@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lifecycle Analytics</title>
-<meta name="claude:search" content="Lifecycle Analytics dashboards in the FranConnect Analytics style for the Pizza Hut January 8 demo: Portfolio across U.S. and international regions (status by region, openings by year, restaurant age, entities), Development (stage by division, openings by quarter, development agreement schedule, days to opening), Remodels, Transfers and Closures (timeline and tables), and Location Footprint map. Every restaurant links to its FranConnect record.">
+<meta name="claude:search" content="Lifecycle Analytics dashboards in the FranConnect Analytics style for Pizza Hut: Portfolio across U.S. and international regions (status by region, openings by year, restaurant age, entities), Development (stage by division, openings by quarter, development agreement schedule, days to opening), Remodels, Transfers and Closures (timeline and tables), and Location Footprint map. Every restaurant links to its FranConnect record.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -124,10 +124,9 @@ tr:nth-child(even) td{background:#fafafa}tr.tot td{font-weight:700;background:#f
 <!-- FOOTPRINT -->
 <section id="pg-footprint" hidden>
  <div class="row"><div class="panel"><div class="mctl">Area <select id="fView" aria-label="Map area"></select></div>
-  <svg id="map" viewBox="0 0 1400 600" role="img" aria-label="Map of restaurants by lifecycle status"></svg><div class="mlg" id="mlg"></div><div class="note">Prototype. Trade areas are drawn from the GIS files stored on each site record; the GIS tool stays the source of truth. Choose North Dallas to see them.</div></div></div>
+  <svg id="map" viewBox="0 0 1400 600" role="img" aria-label="Map of restaurants by lifecycle status"></svg><div class="mlg" id="mlg"></div><div class="note">Trade areas are drawn from the GIS files stored on each site record; the GIS tool stays the source of truth. Choose North Dallas to see them.</div></div></div>
  <div class="row"><div class="panel"><div class="ph">Restaurants by Region</div><div class="scroll"><table id="tMkt"></table></div></div></div>
 </section>
-<div class="foot">Prototype. Data as of December 27, 2026, from restaurant, project and agreement records in FranConnect.</div>
 </div>
 <div class="tip" id="tip" role="status"></div>
 
